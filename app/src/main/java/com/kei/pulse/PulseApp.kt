@@ -18,5 +18,9 @@ class PulseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         PulseCrashHandler.install(this)
+        // Rooted devices without PServer/xsu (e.g. Odin 2 on LineageOS): ask su once, in the background, so the root
+        // manager's grant prompt shows at launch and main-thread callers (the QS tile) see root as soon as it is granted.
+        val exec = com.kei.pulse.root.RootExec()
+        if (!exec.pServerAvailable && !com.kei.pulse.root.XsuRoot.available) com.kei.pulse.root.SuRoot.probeAsync()
     }
 }

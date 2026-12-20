@@ -268,7 +268,8 @@ object DeviceProfiles {
     /** Resolve by `ro.soc.model` (the gating key everywhere in PULSE); null/unknown ⇒ [UNKNOWN]. */
     fun forSoc(socModel: String?): DeviceProfile = when (socModel?.trim()?.uppercase()) {
         "CQ8725S" -> ODIN3
-        "QCS8550" -> SD8GEN2
+        // SM8550: the same SD 8 Gen 2 as reported by custom ROMs (LineageOS on the Odin 2 / Odin 2 Portal).
+        "QCS8550", "SM8550" -> SD8GEN2
         "SM8750P" -> POCKET_FIT_ELITE
         else -> UNKNOWN
     }

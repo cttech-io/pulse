@@ -23,16 +23,20 @@ class RootExec {
     }
 
     /**
-     * True when SOME root backend can run commands: AYN's PServer, else AYANEO's own xsu helper ([XsuRoot]). Gate root
-     * work on this; [pServerAvailable] names PServer specifically.
+     * True when SOME root backend can run commands: AYN's PServer, else AYANEO's own xsu helper ([XsuRoot]), else a
+     * granted `su` ([SuRoot]). Gate root work on this; [pServerAvailable] names PServer specifically. On the main thread
+     * the su probe is never waited for (it may be showing the root manager's grant prompt): only a finished, successful
+     * probe counts there.
      */
     val rootAvailable: Boolean
-        get() = pServerAvailable || XsuRoot.available
+        get() = pServerAvailable || XsuRoot.available ||
+            (if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) SuRoot.availableNow else SuRoot.available)
 
     fun executeAsRoot(cmd: String): Result<String?> {
         if (binder == null) {
             if (XsuRoot.available) return XsuRoot.execute(cmd)
-            return Result.failure(IllegalStateException("PServer not available"))
+            if (SuRoot.available) return SuRoot.execute(cmd)
+            return Result.failure(IllegalStateException("No root backend (PServer, xsu or su) available"))
         }
 
         val data = Parcel.obtain()

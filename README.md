@@ -18,6 +18,13 @@
 
 ---
 
+> [!NOTE]
+> **Fork: root (`su`) support.** This fork adds a third root backend for rooted devices that ship neither AYN's
+> `PServerBinder` nor AYANEO's `xsu` helper — e.g. an **AYN Odin 2 / Odin 2 Portal on LineageOS** with Magisk or
+> KernelSU. If neither vendor service exists, PULSE asks for `su` once at launch (grant it in your root manager) and
+> runs its commands through one long-lived root shell. `SM8550` (what custom ROMs report for the SD 8 Gen 2) is mapped
+> to the same profile as the Thor / Retroid Pocket 6. Upstream: https://github.com/keiretrogaming/pulse
+
 ## What is PULSE?
 
 I kept wanting two things from my handheld that felt mutually exclusive: **good, sustained frame rates** and **a battery that lasts (and a fan that isn't screaming).** Stock firmware gives you a couple of blunt "performance modes" and calls it a day. I wanted a knob for everything — and something smart enough to turn those knobs for me, per game, in real time.
