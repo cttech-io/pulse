@@ -31,6 +31,19 @@ class SuRootTest {
     }
 
     @Test
+    fun `a failed probe says why`() {
+        val ended = Result.failure<String>(IllegalStateException("su shell ended"))
+        val missing = Result.failure<String>(java.io.IOException("Cannot run program su"))
+        assertTrue(SuRoot.describeFailure(missing, false, null).startsWith("No usable su"))
+        assertEquals("su refused the request (Permission denied).", SuRoot.describeFailure(ended, false, "Permission denied\n"))
+        assertEquals("su refused the request.", SuRoot.describeFailure(ended, false, ""))
+        assertTrue(SuRoot.describeFailure(ended, true, "").contains("in time"))
+        assertTrue(SuRoot.describeFailure(Result.success("10234"), false, "").contains("10234"))
+        // su started but closed its pipe before the command was written: a refusal, not a missing binary.
+        assertTrue(SuRoot.describeFailure(Result.failure(java.io.IOException("Broken pipe")), false, "").startsWith("su refused"))
+    }
+
+    @Test
     fun `custom ROM SM8550 resolves to the SD 8 Gen 2 profile`() {
         assertSame(DeviceProfiles.SD8GEN2, DeviceProfiles.forSoc("SM8550"))
         assertSame(DeviceProfiles.SD8GEN2, DeviceProfiles.forSoc("QCS8550"))

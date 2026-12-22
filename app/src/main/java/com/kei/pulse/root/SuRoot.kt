@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit
  * Replies match PServer's: the command's whole stdout, trimmed; blank or `null` = no value. The command's stderr is
  * discarded so it can never leak into a parsed value.
  *
- * Availability is decided once per process by actually running `id` through `su` (this is also what triggers the root
- * manager's grant prompt). It is probed lazily on the first root call, which always runs off the main thread, so the
+ * Availability is decided by actually running `id` through `su` (this is also what triggers the root manager's grant
+ * prompt). A grant holds for the process; a failure holds until [retry], because root is often granted afterwards. It is probed lazily on the first root call, which always runs off the main thread, so the
  * prompt can never block the UI thread; see [probeAsync] for the early, background probe at app start.
  */
 object SuRoot {
@@ -33,6 +33,13 @@ object SuRoot {
 
     @Volatile private var probed: Boolean? = null
 
+    /** Why the last probe failed, in words for the user; null while unprobed or once root is granted. */
+    @Volatile var failureReason: String? = null
+        private set
+
+    /** True when a probe has finished without root (false while one is still waiting for an answer). */
+    val failed: Boolean get() = probed == false
+
     /** True once `su` has been shown to give uid 0. Never blocks: false until [probe] has succeeded. */
     val availableNow: Boolean get() = probed == true
 
@@ -45,10 +52,36 @@ object SuRoot {
     @Synchronized
     fun probe(): Boolean {
         probed?.let { return it }
-        val ok = runCatching { Session.run("id -u", PROBE_SECONDS).trim() == "0" }.getOrDefault(false)
+        val t0 = System.nanoTime()
+        val reply = runCatching { Session.run("id -u", PROBE_SECONDS).trim() }
+        val ok = reply.getOrNull() == "0"
+        val timedOut = System.nanoTime() - t0 >= TimeUnit.SECONDS.toNanos(PROBE_SECONDS)
+        failureReason = if (ok) null else describeFailure(reply, timedOut, Session.lastError)
         probed = ok
-        com.kei.pulse.data.PulseLog.i(TAG, "su probe: ${if (ok) "root granted" else "no root"}")
+        com.kei.pulse.data.PulseLog.i(TAG, "su probe: ${if (ok) "root granted" else "no root ($failureReason)"}")
         return ok
+    }
+
+    /**
+     * Ask again after a failed probe: the prompt may have come up at boot with nobody there to answer it, or root was
+     * granted in the root manager since. Blocks like [probe]. Parts of PULSE settle on "no root" for the life of the
+     * process, so the caller must restart the app when this turns a failure into a success.
+     */
+    @Synchronized
+    fun retry(): Boolean {
+        if (probed == false) probed = null
+        return probe()
+    }
+
+    fun describeFailure(reply: Result<String>, timedOut: Boolean, stderr: String?): String {
+        val detail = stderr?.trim()?.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
+        return when {
+            reply.isSuccess -> "su ran, but not as root: id said \"${reply.getOrNull()}\"$detail."
+            timedOut -> "The root request wasn't answered in time$detail."
+            reply.exceptionOrNull() is java.io.IOException && stderr == null ->
+                "No usable su command was found (${reply.exceptionOrNull()?.message})."
+            else -> "su refused the request$detail."
+        }
     }
 
     /** Probe on a background thread so the grant prompt shows at launch and [availableNow] is ready for the UI. */
@@ -83,6 +116,10 @@ object SuRoot {
         private var writer: java.io.Writer? = null
         private var reader: java.io.BufferedReader? = null
         private var seq = 0L
+
+        /** The last line the current su process wrote to stderr; blank = it said nothing, null = su never started. */
+        @Volatile var lastError: String? = null
+            private set
         private val killer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
             Thread(r, "pulse-su-watch").apply { isDaemon = true }
         }
@@ -117,12 +154,14 @@ object SuRoot {
             val r = reader
             if (p != null && w != null && r != null && p.isAlive) return w to r
             reset()
+            lastError = null
             val started = startSu()
+            lastError = ""
             process = started
             writer = started.outputStream.bufferedWriter()
             reader = started.inputStream.bufferedReader()
             // The su shell's own stderr (root manager noise) is drained so it can't fill the pipe and stall the shell.
-            Thread({ runCatching { val buf = ByteArray(1024); val es = started.errorStream; while (es.read(buf) >= 0) Unit } }, "pulse-su-err")
+            Thread({ runCatching { started.errorStream.bufferedReader().forEachLine { if (it.isNotBlank()) lastError = it.take(200) } } }, "pulse-su-err")
                 .apply { isDaemon = true }.start()
             return writer!! to reader!!
         }

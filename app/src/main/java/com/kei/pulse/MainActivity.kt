@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.kei.pulse.appwatch.ForegroundAppMonitorService
 import com.kei.pulse.overlay.PerformanceOverlay
+import com.kei.pulse.root.SuRoot
 import com.kei.pulse.sleep.SleepProfileMonitorService
 import com.kei.pulse.tile.QuickSettingsTileAddResult
 import com.kei.pulse.tile.QuickSettingsTilePrompt
@@ -39,8 +40,10 @@ import com.kei.pulse.ui.TunerViewModel
 import com.kei.pulse.ui.theme.LocalThermalHeat
 import com.kei.pulse.ui.theme.PulseTheme
 import com.kei.pulse.ui.theme.heatForTier
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -83,11 +86,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var retryingRoot by mutableStateOf(false)
+    private var retriedFailure by mutableStateOf<String?>(null)
+
+    /** Read whenever the no-root screen composes; [retriedFailure] makes it recompose after a retry. */
+    private val rootFailure: String? get() = retriedFailure ?: SuRoot.failureReason
+
+    /** Ask su again. On success the app restarts: GPU, RGB and cluster detection keep their no-root answers otherwise. */
+    private fun retryRoot() {
+        if (retryingRoot) return
+        retryingRoot = true
+        lifecycleScope.launch {
+            val granted = withContext(Dispatchers.IO) { SuRoot.retry() }
+            retriedFailure = SuRoot.failureReason
+            retryingRoot = false
+            if (granted) {
+                packageManager.getLaunchIntentForPackage(packageName)?.component?.let { component ->
+                    startActivity(android.content.Intent.makeRestartActivityTask(component))
+                    Runtime.getRuntime().exit(0)
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         maybeRequestQuickSettingsTileOnFirstRun()
         maybePromptBatteryExemption()
+        // The process may have been started at boot, where nobody could answer the root prompt: ask once more now.
+        if (savedInstanceState == null && SuRoot.failed) retryRoot()
         lifecycleScope.launch { QuickSettingsTileRefresher.followSettings(this@MainActivity, container) }
 
         setContent {
@@ -321,6 +349,9 @@ class MainActivity : ComponentActivity() {
                         },
                         tune = {
                         MainTunerScreen(
+                            rootFailure = rootFailure,
+                            retryingRoot = retryingRoot,
+                            onRetryRoot = ::retryRoot,
                             state = state,
                             sleepProfileId = settings.sleepProfileId.takeIf { settings.sleepProfileEnabled },
                             onApplyProfile = viewModel::applyProfile,

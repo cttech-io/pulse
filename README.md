@@ -181,7 +181,7 @@ Per-game profiles that apply when you open a game and put your settings back whe
 
 ## Install and first run
 
-1. **Download the latest APK** from the [Releases](https://github.com/keiretrogaming/pulse/releases) page and install it (you may need to allow "install from unknown sources").
+1. **Download the latest APK** from the [Releases](https://github.com/cttech-io/pulse/releases) page and install it (you may need to allow "install from unknown sources").
 2. **Grant two permissions** the first time PULSE asks:
    - **Usage Access** — so PULSE can tell which game is in the foreground (for per-app profiles and AutoTDP).
    - **Display over other apps** — so the OSD overlay can draw over games.

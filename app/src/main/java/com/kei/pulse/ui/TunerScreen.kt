@@ -105,6 +105,9 @@ private const val NEW_PROFILE_DIALOG_ID = "__new_profile__"
 
 @Composable
 fun MainTunerScreen(
+    rootFailure: String? = null,
+    retryingRoot: Boolean = false,
+    onRetryRoot: () -> Unit = {},
     state: TunerState,
     sleepProfileId: String?,
     onApplyProfile: (PerformanceProfile) -> Unit,
@@ -296,11 +299,22 @@ fun MainTunerScreen(
                     LoadingClustersCard()
                 } else if (!state.isPServerAvailable) {
                     Text(
-                        text = "Your device is not compatible with this app",
+                        text = "PULSE couldn't get root access",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    NoticeCard(
+                        text = listOfNotNull(
+                            rootFailure,
+                            "Allow PULSE in your root manager (Magisk, KernelSU or APatch), then try again. " +
+                                "LineageOS's own \"Rooted debugging\" only covers adb and isn't enough.",
+                        ).joinToString("\n\n"),
+                        onClick = null,
+                    )
+                    Button(onClick = onRetryRoot, enabled = !retryingRoot) {
+                        Text(if (retryingRoot) "Asking for root…" else "Try again")
+                    }
                 } else {
                     val hero: @Composable () -> Unit = {
                         LiveHeroCard(
