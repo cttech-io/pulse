@@ -1,6 +1,6 @@
 name: Build PULSE APK
 
-# Builds a debug APK in the cloud and attaches it to the run as a download.
+# Runs the unit tests, then builds a debug APK in the cloud and attaches it to the run as a download.
 # Runs on every push, and can be triggered manually from the Actions tab.
 on:
   push:
@@ -23,6 +23,17 @@ jobs:
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
