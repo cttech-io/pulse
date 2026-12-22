@@ -94,7 +94,8 @@ object RootSupport {
         if (recovered) com.kei.pulse.data.PulseLog.w(TAG, "root channel recovered")
         censusLine?.let { com.kei.pulse.data.PulseLog.d(TAG, it) }
         if (streak > 0) noteFailure(command, result.exceptionOrNull(), streak)
-        if (command.length > RootStatements.INLINE_WARN && overLimitReported.size < 64 &&
+        // PServer's limit only: a su shell runs a command of any length.
+        if (command.length > RootStatements.INLINE_WARN && !SuRoot.availableNow && overLimitReported.size < 64 &&
             overLimitReported.add(command.take(40))
         ) {
             com.kei.pulse.data.PulseLog.e(

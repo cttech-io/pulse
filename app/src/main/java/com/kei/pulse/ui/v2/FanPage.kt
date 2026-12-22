@@ -129,6 +129,8 @@ private fun fanModeBlurb(mode: Int?): String = when (mode) {
     FanController.SILENT -> "Silent: the device's own quiet fan curve. Lowest noise; the chip runs warmer."
     FanController.SMART -> if (FanController.hardware.hasVendorModes) {
         "Smart: the device's own automatic fan curve, as it ships."
+    } else if (FanController.hardware.kernelGoverned) {
+        "System: the kernel's own automatic fan curve. PULSE leaves the fan to it."
     } else {
         "AYANEO: the fan mode you picked in AYANEO's own settings. PULSE leaves the fan to it."
     }
@@ -269,6 +271,8 @@ private fun ColumnScope.FanSettings(editor: FanCurveEditorBindings, biasState: M
         if (FanController.hardware.hasVendorModes) {
             "In the pull-down menu, the system fan tile shows Smart while PULSE rests the fan on a cool chip, and no " +
                 "mode while PULSE drives it."
+        } else if (FanController.hardware.kernelGoverned) {
+            "On a cool chip PULSE hands the fan to the system's own curve, and takes it back as the chip warms."
         } else {
             // AYANEO: there is no fan tile; AYANEO's own fan setting runs the fan whenever PULSE rests it.
             "On a cool chip PULSE rests the fan on the mode you picked in AYANEO's own settings, and takes it back as " +

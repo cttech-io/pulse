@@ -79,6 +79,15 @@ class FanController(
             return ensureManualMode(FanCurve.percentToDuty(FanCurve.MIN_PERCENT, period))
         }
         if (!hardware.hasVendorModes) {
+            if (hardware.kernelGoverned) {
+                // The kernel only writes on a trip change, so give it the fan at its own level for the current heat. PULSE
+                // still counts as driving until that write is confirmed, so the callers retry and the deadman stays armed.
+                val level = RootSupport.runRootCommand(com.kei.pulse.model.KernelFan.handBackCommand(FAN_DUTY_PATH))
+                    ?.trim()?.toIntOrNull()
+                if (level != null) virtualMode = SMART
+                com.kei.pulse.data.PulseLog.d("PulseFan", "setMode($mode) on ${hardware.name}: handed to the kernel at pwm=$level")
+                return level != null
+            }
             // Hand the fan back to the vendor's own fan setting: stop driving it. AYANEO's app re-writes its value
             // within 5 s by itself, so nothing is written here (a write would only guess its value).
             virtualMode = SMART
@@ -176,6 +185,8 @@ class FanController(
          * tach; identical interface). Self-gates off on any device without the node.
          */
         fun customFanAvailable(): Boolean {
+            // Finish the root check first: it is what finds a kernel-driven fan, and FAN_DUTY_PATH depends on it.
+            if (!com.kei.pulse.root.RootExec().rootAvailable) return false
             val v = RootSupport.runRootCommand("cat $FAN_DUTY_PATH 2>/dev/null")?.trim()
             return !v.isNullOrEmpty() && v.toIntOrNull() != null
         }

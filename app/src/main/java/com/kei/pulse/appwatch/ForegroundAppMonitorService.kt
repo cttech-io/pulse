@@ -2652,7 +2652,13 @@ class ForegroundAppMonitorService : Service() {
                 held.copy(customFanRunning = held.customFanRunning && FanController.hardware.hasVendorModes),
                 releaseFanMode = releaseMode,
                 bounceFanMode = FanController.bounceModeFor(releaseMode),
-            ) { pkg -> FrameLimiter.clearCommands(capMechanism, pkg, capShellOverride) }
+            ) { pkg -> FrameLimiter.clearCommands(capMechanism, pkg, capShellOverride) } +
+                // A kernel-governed fan (LineageOS) keeps PULSE's last speed until it is handed back.
+                if (held.customFanRunning && FanController.hardware.kernelGoverned) {
+                    listOf(com.kei.pulse.model.KernelFan.handBackCommand(FanController.FAN_DUTY_PATH))
+                } else {
+                    emptyList()
+                }
         }
         if (fired != null) deadmanReapplyPending = true
         // Re-apply only over a working root channel — over a broken one every write would fail again.

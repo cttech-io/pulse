@@ -937,6 +937,10 @@ class TunerViewModel(
                 transientError.value = "Custom fan isn't available on this device"
                 return@launch
             }
+            if (FanController.hardware.kernelGoverned) {
+                transientError.value = "This fan has no speed sensor, so it can't be calibrated"
+                return@launch
+            }
             _fanCalibrating.value = true
             transientMessage.value = "Calibrating fan — sweeping speeds (~15s)…"
             val cal = withContext(Dispatchers.IO) { runFanSweep() }

@@ -56,6 +56,11 @@ object SuRoot {
         val reply = runCatching { Session.run("id -u", PROBE_SECONDS).trim() }
         val ok = reply.getOrNull() == "0"
         val timedOut = System.nanoTime() - t0 >= TimeUnit.SECONDS.toNanos(PROBE_SECONDS)
+        // Before `probed` is published: nothing can use root until the fan is known (its paths depend on this).
+        if (ok) {
+            val fan = com.kei.pulse.model.FanHardware.detectKernelFan { Session.run(it, WAIT_SECONDS) }
+            com.kei.pulse.data.PulseLog.i(TAG, "kernel fan: ${fan?.dutyPath ?: "none"}")
+        }
         failureReason = if (ok) null else describeFailure(reply, timedOut, Session.lastError)
         probed = ok
         com.kei.pulse.data.PulseLog.i(TAG, "su probe: ${if (ok) "root granted" else "no root ($failureReason)"}")

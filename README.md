@@ -24,6 +24,11 @@
 > KernelSU. If neither vendor service exists, PULSE asks for `su` once at launch (grant it in your root manager) and
 > runs its commands through one long-lived root shell. `SM8550` (what custom ROMs report for the SD 8 Gen 2) is mapped
 > to the same profile as the Thor / Retroid Pocket 6. Upstream: https://github.com/keiretrogaming/pulse
+>
+> On LineageOS for the Odin 2 family the fork also drives the **stick RGB** (the kernel's `left:stick*` / `right:stick*`
+> LEDs) and the **Custom fan** (the kernel's `pwm-fan`), and hands both back when PULSE stops. Written from LineageOS's
+> published sources; **not yet tested on a device**. There is no RPM reading, and Silent / Sport are AYN-firmware modes, so
+> the fan offers System and Custom.
 
 ## What is PULSE?
 

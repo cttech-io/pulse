@@ -15,6 +15,9 @@ import com.kei.pulse.data.FanMode
  *    and its own Custom fan, whose 120 ms re-pin catches AYANEO's 5 s writes — the same way it catches the Odin
  *    vendor's duty slams. If PULSE stops or dies, AYANEO takes the fan back within 5 s by itself.
  *
+ *  - **LineageOS on the Odin 2 family** ([kernel]): a pwm-fan the kernel's thermal governor drives ([KernelFan]). Found
+ *    through root ([detectKernelFan]), because apps cannot read hwmon there. Letting go needs a write.
+ *
  * On a fan without vendor modes, the mode numbers PULSE uses everywhere still mean the same thing: [FanController.CUSTOM]
  * = PULSE drives the fan, [FanController.SMART] = the vendor does ([normalizeMode] folds Silent/Sport into it).
  */
@@ -33,6 +36,8 @@ data class FanHardware(
     val modeKey: String?,
     /** The modes PULSE offers on this fan. */
     val modes: List<FanMode>,
+    /** The kernel's thermal governor owns the fan when PULSE does not, and must be handed it ([KernelFan]). */
+    val kernelGoverned: Boolean = false,
 ) {
     val hasVendorModes: Boolean get() = modeKey != null
 
@@ -78,8 +83,33 @@ data class FanHardware(
                 AYN
             }
 
-        /** This device's fan, decided once per process. JVM unit tests (no Build values) get [AYN]. */
-        val current: FanHardware by lazy {
+        fun kernel(hwmonDir: String): FanHardware = FanHardware(
+            name = "kernel pwm-fan",
+            dutyPath = "$hwmonDir/pwm1",
+            periodPath = null,
+            fixedPeriod = 255,
+            speedPath = "$hwmonDir/fan1_input", // absent on the Odin 2 family (no tach wired up): reads as no RPM
+            statePath = null,
+            modeKey = null,
+            modes = listOf(FanMode(FanController.SMART, "System"), FanMode(FanController.CUSTOM, "Custom")),
+            kernelGoverned = true,
+        )
+
+        @Volatile private var detected: FanHardware? = null
+
+        /**
+         * Look for a kernel-driven pwm-fan with [run] (a root shell). [com.kei.pulse.root.SuRoot] calls this inside its root
+         * check, so by the time anything can use root the fan is already known.
+         */
+        fun detectKernelFan(run: (String) -> String?): FanHardware? {
+            val dir = runCatching { KernelFan.parseDir(run(KernelFan.discoverCommand())) }.getOrNull() ?: return null
+            return kernel(dir).also { detected = it }
+        }
+
+        /** This device's fan. JVM unit tests (no Build values) get [AYN]. */
+        val current: FanHardware get() = detected ?: byManufacturer
+
+        private val byManufacturer: FanHardware by lazy {
             runCatching {
                 resolve(android.os.Build.MANUFACTURER, java.io.File(AYANEO_HWMON_DIR).list()?.toList())
             }.getOrDefault(AYN)

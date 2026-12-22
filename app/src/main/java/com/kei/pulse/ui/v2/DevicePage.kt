@@ -666,12 +666,18 @@ private fun detailFor(t: Tile, report: DeviceSpecs.Report?, fixed: DeviceSpecs.F
     )
     Tile.COOLING -> Detail(
         "Cooling",
-        if (live.fanRpm != null) {
+        if (com.kei.pulse.data.FanController.hardware.kernelGoverned && live.fanRpm == null) {
+            "Fan speed is its drive level. This fan has no RPM sensor the system can read."
+        } else if (live.fanRpm != null) {
             "Fan speed is its drive level, and RPM comes from the fan's own sensor."
         } else {
             "Fan speed is the duty on the fan controller. The RPM sensor on these devices is unreliable, so PULSE leaves it out."
         },
-        if (live.fanRpm != null) "pwm-fan pwm1 ÷ 255, fan1_input" else "gpio5_pwm2 duty ÷ period",
+        when {
+            live.fanRpm != null -> "pwm-fan pwm1 ÷ 255, fan1_input"
+            com.kei.pulse.data.FanController.hardware.kernelGoverned -> "pwm-fan pwm1 ÷ 255"
+            else -> "gpio5_pwm2 duty ÷ period"
+        },
     )
 }
 
