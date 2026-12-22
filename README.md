@@ -4,12 +4,14 @@
 
 ### Performance Utility for Load and System Efficiency
 
-*A no-root performance tuner for handheld gaming devices — give your handheld a brain.*
+*A performance tuner for handheld gaming devices — give your handheld a brain.*
 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/keiretrogaming/pulse/total)
-![GitHub Release](https://img.shields.io/github/v/release/keiretrogaming/pulse)
+**Fork with root (`su`) support, for rooted handhelds on custom ROMs such as LineageOS**
+
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/cttech-io/pulse/total)
+![GitHub Release](https://img.shields.io/github/v/release/cttech-io/pulse)
 ![Android](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)
-![No root required](https://img.shields.io/badge/root-not%20required-brightgreen)
+![Root: su supported](https://img.shields.io/badge/root-su%20supported-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL%20v2.0-blue)
 
 <img src="docs/screenshots/hero.png" alt="PULSE main screen" width="720">
@@ -18,17 +20,26 @@
 
 ---
 
-> [!NOTE]
-> **Fork: root (`su`) support.** This fork adds a third root backend for rooted devices that ship neither AYN's
-> `PServerBinder` nor AYANEO's `xsu` helper — e.g. an **AYN Odin 2 / Odin 2 Portal on LineageOS** with Magisk or
-> KernelSU. If neither vendor service exists, PULSE asks for `su` once at launch (grant it in your root manager) and
-> runs its commands through one long-lived root shell. `SM8550` (what custom ROMs report for the SD 8 Gen 2) is mapped
-> to the same profile as the Thor / Retroid Pocket 6. Upstream: https://github.com/keiretrogaming/pulse
->
-> On LineageOS for the Odin 2 family the fork also drives the **stick RGB** (the kernel's `left:stick*` / `right:stick*`
-> LEDs) and the **Custom fan** (the kernel's `pwm-fan`), and hands both back when PULSE stops. Written from LineageOS's
-> published sources and working on an Odin 2 Portal. There is no RPM reading, and Silent / Sport are AYN-firmware modes, so
-> the fan offers System and Custom.
+## About this fork
+
+[PULSE](https://github.com/keiretrogaming/pulse) by keiretrogaming needs a helper service that only the stock firmware has, so on a custom ROM it reports the device as incompatible. This fork uses your own root access instead. It is tested on a rooted **AYN Odin 2 Portal running LineageOS**.
+
+| | Upstream PULSE | This fork |
+| --- | --- | --- |
+| **Stock AYN / Retroid / AYANEO firmware** | Uses the built-in helper, no root needed | Same |
+| **Rooted custom ROM without that helper** | Incompatible | Uses `su` from your root manager |
+| **Stick RGB on LineageOS** (Odin 2 family) | No | Yes |
+| **Fan control on LineageOS** (Odin 2 family) | No | Yes: System and Custom |
+
+On stock firmware, use [upstream PULSE](https://github.com/keiretrogaming/pulse/releases) unless you have a reason not to. The two are signed with different keys, so you have to uninstall one before installing the other.
+
+**Limits on LineageOS**
+
+- There is no fan speed (RPM) reading, so Auto-calibrate is not available.
+- Silent, Smart and Sport belong to the stock firmware. LineageOS gets **System** (the ROM runs the fan) and **Custom** (PULSE runs it).
+- Custom at 100% runs the fan faster than LineageOS ever does itself.
+
+The rest of this README is upstream's, corrected where this fork behaves differently. "I" is upstream's author.
 
 ## What is PULSE?
 
@@ -36,9 +47,9 @@ I kept wanting two things from my handheld that felt mutually exclusive: **good,
 
 So I built **PULSE**.
 
-It is a per-cluster CPU/GPU tuner, a closed-loop **AutoTDP** controller that holds a target frame rate at the minimum power it can get away with, a closed-loop **Custom fan** controller, an in-game **overlay** and **Quick Access bar**, a **Device page** that reads your own unit's health and specs, and joystick **RGB** control — and it does all of it **without Magisk and without user-granted root**. It drives the device's own built-in `PServer` service to write the protected sysfs nodes, the same no-root technique pioneered by ClusterTune (see [Attribution](#license-and-attribution)).
+It is a per-cluster CPU/GPU tuner, a closed-loop **AutoTDP** controller that holds a target frame rate at the minimum power it can get away with, a closed-loop **Custom fan** controller, an in-game **overlay** and **Quick Access bar**, a **Device page** that reads your own unit's health and specs, and joystick **RGB** control — and on stock firmware it does all of it **without Magisk and without user-granted root**. There it drives the device's own built-in `PServer` service to write the protected sysfs nodes, the same no-root technique pioneered by ClusterTune (see [Attribution](#license-and-attribution)).
 
-If your device ships that service, PULSE just works. If it does not, PULSE tells you it is incompatible and never asks you to root anything.
+If your device ships that service, PULSE just works. If it does not, this fork asks your root manager for `su`. Without either, PULSE tells you the device is incompatible.
 
 ## Supported devices
 
@@ -48,8 +59,11 @@ If your device ships that service, PULSE just works. If it does not, PULSE tells
 | **AYN Thor** (Base / Pro / Max) | Snapdragon 8 Gen 2 | `QCS8550` | Adreno 740 | 13 |
 | **Retroid Pocket Nova** / **Pocket 6** | Snapdragon 8 Gen 2 | `QCS8550` | Adreno 740 | 13 |
 | **AYANEO Pocket FIT Elite** *(experimental)* | Snapdragon 8 Elite | `SM8750P` | Adreno 830 | 16 |
+| **AYN Odin 2 Portal** *(this fork, needs root)* | Snapdragon 8 Gen 2 | `SM8550` | Adreno 740 | LineageOS |
 
 > PULSE reads each device's clusters, per-core frequency ranges, and GPU power levels live from sysfs at runtime, so it adapts to whatever the hardware exposes. Other AYN and Retroid handhelds with a `PServerBinder` service may work, but the ones above are what it is tuned and tested on. The Pocket 6 was tested on earlier builds of 2.0; the AYANEO uses AYANEO's own helper instead of PServer and is still experimental.
+>
+> This fork has only been tested on the Odin 2 Portal. The other Odin 2 models on LineageOS should work the same way but are untested.
 
 > [!WARNING]
 > **PULSE changes CPU and GPU frequency limits.** That affects stability, thermals, battery life, and performance, and is **not guaranteed safe for your hardware.** Use it only if you understand what frequency limits do and accept the risk. The device's own kernel thermal limiter always stays in charge underneath PULSE, but you are still the one turning the dials.
@@ -97,7 +111,7 @@ Same 60 fps, **33 % less power**, and a 7 °C lower peak. Late frames were too c
 - **Pick a mode for the moment:** *Efficient* for long battery sessions and emulators, *Smooth* for a demanding title where you want every frame, *Balanced* when you are not sure.
 - **Per-game profiles win.** Set a different mode (or target) for a specific game and PULSE remembers it.
 - **Honest expectations:** a genuinely heavy AAA title on a small handheld is bound by physics — if one CPU core is pegged and cannot clock higher, no tuner can conjure 60 fps out of it. What AutoTDP does is hold the best achievable frame rate cool and efficient instead of hot, loud, and thrashing. It knows when a target is unreachable and stops burning power chasing it.
-- **Fan:** AutoTDP uses the fan mode you pick: Silent, Smart, Sport or Custom.
+- **Fan:** AutoTDP uses the fan mode you pick: Silent, Smart, Sport or Custom (System or Custom on LineageOS).
 
 </details>
 
@@ -106,7 +120,7 @@ Same 60 fps, **33 % less power**, and a 7 °C lower peak. Late frames were too c
 PULSE drives the fan controller directly, two ways via a single **Hold a temperature** switch:
 
 - **Hold a temperature** — a PI controller holds the SoC at a temperature you pick, using the minimum fan speed needed. Quiet when it can be, full when it must be.
-- **Manual curve** — an EVGA-style temperature-to-fan-% spline with draggable points, a Curve offset slider (quieter to cooler), and an Auto-calibrate sweep that learns your fan's real range.
+- **Manual curve** — an EVGA-style temperature-to-fan-% spline with draggable points, a Curve offset slider (quieter to cooler), and an Auto-calibrate sweep that learns your fan's real range (not on LineageOS).
 
 It runs everywhere — on the Android UI, in games, and during AutoTDP — so your handheld never reverts to a loud stock fan profile the moment you tab out of a game.
 
@@ -186,11 +200,11 @@ Per-game profiles that apply when you open a game and put your settings back whe
 
 ## Install and first run
 
-1. **Download the latest APK** from the [Releases](https://github.com/cttech-io/pulse/releases) page and install it (you may need to allow "install from unknown sources").
+1. **Download the latest APK** from the [Releases](https://github.com/cttech-io/pulse/releases) page and install it (you may need to allow "install from unknown sources"). Uninstall upstream PULSE first if you have it.
 2. **Grant two permissions** the first time PULSE asks:
    - **Usage Access** — so PULSE can tell which game is in the foreground (for per-app profiles and AutoTDP).
    - **Display over other apps** — so the OSD overlay can draw over games.
-3. **That is it — no root prompt, ever.** If your device lacks the `PServerBinder` service, PULSE will tell you it is incompatible instead.
+3. **On a custom ROM, allow root.** PULSE asks for `su` when you open it; allow it in Magisk, KernelSU or APatch. LineageOS's own "Rooted debugging" only covers `adb` and is not enough. On stock firmware there is no root prompt.
 
 Requires Android 12+ (`minSdk 31`).
 
@@ -220,10 +234,10 @@ Requires Android 12+ (`minSdk 31`).
 <details>
 <summary><b>Fan settings</b></summary>
 
-- **Fan mode** — Silent / Smart / Sport (stock vendor modes) or **Custom** (PULSE drives it).
+- **Fan mode** — Silent / Smart / Sport (stock vendor modes) or **Custom** (PULSE drives it). On LineageOS: **System** or **Custom**.
 - **Hold a temperature** — on = PI controller to a target temp; off = your own curve.
 - **Target temp** — the temperature the PI controller holds.
-- **Curve editor** — drag the points; Curve offset moves the whole curve; Auto-calibrate learns the fan's range.
+- **Curve editor** — drag the points; Curve offset moves the whole curve; Auto-calibrate learns the fan's range (not on LineageOS).
 - **Response** — how aggressively the fan ramps toward its goal.
 
 </details>
@@ -260,9 +274,15 @@ Requires Android 12+ (`minSdk 31`).
 
 ---
 
-## How the no-root mechanism works
+## How PULSE gets root
 
-These devices ship a privileged system service (`PServerBinder`) in their stock firmware. PULSE obtains it via reflection and runs a short shell script through it as root — no Magisk, no granted root, nothing for you to unlock:
+PULSE uses the first of these that your device has:
+
+1. **`PServerBinder`** — a privileged service in AYN and Retroid stock firmware. No granted root needed.
+2. **`xsu`** — AYANEO's own helper. No granted root needed.
+3. **`su`** *(this fork)* — your root manager. PULSE only asks for it when the first two are missing, and runs its commands through one long-lived root shell.
+
+Whichever it uses, it runs short shell scripts like this one as root:
 
 ```sh
 # CPU cluster - write the chosen frequency (kHz) to scaling_max_freq
@@ -280,7 +300,9 @@ echo 6 > /sys/class/kgsl/kgsl-3d0/max_pwrlevel                # power-level inde
 chmod 444 /sys/class/kgsl/kgsl-3d0/max_pwrlevel
 ```
 
-If `PServerBinder` is absent, the app degrades gracefully and reports the device as incompatible — it never asks for or requires granted root.
+If none of the three works, PULSE reports the device as incompatible and shows why.
+
+On LineageOS for the Odin 2 family, the stick lights go through the kernel's LED controls (`/sys/class/leds/left:stick*` and `right:stick*`) and the fan through its `pwm-fan` driver. PULSE hands both back when it stops.
 
 > **Unit note:** cpufreq nodes take a frequency in kHz; the kgsl cap takes a power-level index (0 = fastest), not a frequency. PULSE keeps every frequency in kHz internally and converts to the power-level index at the write boundary.
 
@@ -291,7 +313,10 @@ If `PServerBinder` is absent, the app degrades gracefully and reports the device
 <details>
 <summary><b>PULSE says my device is incompatible.</b></summary>
 
-Your firmware does not expose the `PServerBinder` service PULSE needs to write protected nodes without root. There is no workaround that does not involve rooting — and PULSE deliberately will not go there.
+PULSE found neither a stock firmware helper nor working root. The screen shows the reason.
+
+- **Rooted:** allow PULSE in Magisk, KernelSU or APatch, then tap **Try again**. LineageOS's "Rooted debugging" only covers `adb`, so you still need a root manager.
+- **Not rooted, on a custom ROM:** PULSE cannot work without root there.
 
 </details>
 
@@ -333,7 +358,7 @@ Turn it off with the main switch first. That hands the clocks, fan, refresh rate
 <details>
 <summary><b>How do I report a problem?</b></summary>
 
-Settings, Diagnostics & About, Share diagnostics. Crash reports are always in there; turn on Detailed logging first and reproduce the problem if it isn't a crash. Attach the file to an issue.
+Settings, Diagnostics & About, Share diagnostics. Crash reports are always in there; turn on Detailed logging first and reproduce the problem if it isn't a crash. If the problem also happens in upstream PULSE on stock firmware, attach the file to an [upstream issue](https://github.com/keiretrogaming/pulse/issues). Please don't report `su` or LineageOS problems there: that code only exists in this fork, which has no issue tracker at the moment.
 
 </details>
 
@@ -347,11 +372,15 @@ Settings, Diagnostics & About, Share diagnostics. Crash reports are always in th
 
 Debug APK lands in `app/build/outputs/apk/debug/`. A signing config is picked up automatically from `ANDROID_KEYSTORE_*` environment variables or `local.properties` when present; without it, debug builds use the default debug key.
 
+GitHub Actions runs the unit tests and builds a debug APK on every push. Debug builds are signed with a different key from the releases, so they won't install over one.
+
 ---
 
 ## Development and AI assistance
 
-PULSE is developed with substantial help from an AI coding assistant (Anthropic's Claude). A large share of the source code, and most of this README and the project's documentation, were written with that assistance under the maintainer's direction and review. Every change is built, unit-tested, and verified on real hardware before it ships.
+PULSE is developed with substantial help from an AI coding assistant (Anthropic's Claude). A large share of the source code, and most of this README and the project's documentation, were written with that assistance under the maintainer's direction and review. Upstream builds, unit-tests and verifies every change on real hardware before it ships.
+
+This fork's changes were written with Claude too. They are unit-tested, and pre-releases may go out before they have been tried on a device; the release notes say when that is the case.
 
 This is disclosed in the interest of transparency — if you're evaluating, contributing to, or forking PULSE, you should know how it is built.
 
