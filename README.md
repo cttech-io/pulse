@@ -8,8 +8,8 @@
 
 **Fork with root (`su`) support, for rooted handhelds on custom ROMs such as LineageOS**
 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/cttech-io/pulse/total)
-![GitHub Release](https://img.shields.io/github/v/release/cttech-io/pulse)
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/cttech-io/pulse-root/total)
+![GitHub Release](https://img.shields.io/github/v/release/cttech-io/pulse-root)
 ![Android](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)
 ![Root: su supported](https://img.shields.io/badge/root-su%20supported-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL%20v2.0-blue)
@@ -200,7 +200,7 @@ Per-game profiles that apply when you open a game and put your settings back whe
 
 ## Install and first run
 
-1. **Download the latest APK** from the [Releases](https://github.com/cttech-io/pulse/releases) page and install it (you may need to allow "install from unknown sources"). Uninstall upstream PULSE first if you have it.
+1. **Download the latest APK** from the [Releases](https://github.com/cttech-io/pulse-root/releases) page and install it (you may need to allow "install from unknown sources"). Uninstall upstream PULSE first if you have it.
 2. **Grant two permissions** the first time PULSE asks:
    - **Usage Access** — so PULSE can tell which game is in the foreground (for per-app profiles and AutoTDP).
    - **Display over other apps** — so the OSD overlay can draw over games.
