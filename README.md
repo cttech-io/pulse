@@ -27,7 +27,7 @@
 >
 > On LineageOS for the Odin 2 family the fork also drives the **stick RGB** (the kernel's `left:stick*` / `right:stick*`
 > LEDs) and the **Custom fan** (the kernel's `pwm-fan`), and hands both back when PULSE stops. Written from LineageOS's
-> published sources; **not yet tested on a device**. There is no RPM reading, and Silent / Sport are AYN-firmware modes, so
+> published sources and working on an Odin 2 Portal. There is no RPM reading, and Silent / Sport are AYN-firmware modes, so
 > the fan offers System and Custom.
 
 ## What is PULSE?
