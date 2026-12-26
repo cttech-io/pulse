@@ -79,10 +79,10 @@ class FanController(
             return ensureManualMode(FanCurve.percentToDuty(FanCurve.MIN_PERCENT, period))
         }
         if (!hardware.hasVendorModes) {
-            if (hardware.kernelGoverned) {
+            hardware.kernelTable?.let { table ->
                 // The kernel only writes on a trip change, so give it the fan at its own level for the current heat. PULSE
                 // still counts as driving until that write is confirmed, so the callers retry and the deadman stays armed.
-                val level = RootSupport.runRootCommand(com.kei.pulse.model.KernelFan.handBackCommand(FAN_DUTY_PATH))
+                val level = RootSupport.runRootCommand(com.kei.pulse.model.KernelFan.handBackCommand(table, FAN_DUTY_PATH))
                     ?.trim()?.toIntOrNull()
                 if (level != null) virtualMode = SMART
                 com.kei.pulse.data.PulseLog.d("PulseFan", "setMode($mode) on ${hardware.name}: handed to the kernel at pwm=$level")
@@ -109,6 +109,30 @@ class FanController(
             ?.trim()?.toIntOrNull()
         com.kei.pulse.data.PulseLog.d("PulseFan", "setMode($mode) bounce=$bounce readBack=$readBack ok=${readBack == mode}")
         return readBack == mode
+    }
+
+    /**
+     * A kernel-driven fan may hold the speed a PULSE process that died was driving, and [virtualMode] starts at [SMART] in a
+     * new process, which hides it. Hand the fan over once at service start. False = not confirmed: PULSE then counts as
+     * driving, so the callers' retry and the deadman stay on it. True at once on any other fan.
+     */
+    fun releaseLeftoverKernelFan(): Boolean {
+        com.kei.pulse.root.RootExec().rootAvailable // finishes the root check, which is what finds the kernel fan
+        if (!hardware.kernelGoverned) return true
+        virtualMode = CUSTOM
+        return setMode(SMART)
+    }
+
+    /**
+     * The least fan percent that keeps up with the kernel's own table right now, null on any other fan or when root gave no
+     * answer. PULSE overwrites the governor while it drives, so Custom must not run slower than the governor would.
+     */
+    fun kernelFloorPercent(): Int? {
+        val table = hardware.kernelTable ?: return null
+        val reply = RootSupport.runRootCommandResult(com.kei.pulse.model.KernelFan.readCommand(table))
+        if (reply.isFailure) return null
+        val temps = com.kei.pulse.model.KernelFan.parseTemps(reply.getOrNull())
+        return com.kei.pulse.model.KernelFan.percentFor(com.kei.pulse.model.KernelFan.stateFor(table, temps))
     }
 
     /** The fan's power switch (`1` on, `0` off), read as root — apps cannot read the generic sysfs label. */

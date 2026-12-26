@@ -28,8 +28,8 @@
 | --- | --- | --- |
 | **Stock AYN / Retroid / AYANEO firmware** | Uses the built-in helper, no root needed | Same |
 | **Rooted custom ROM without that helper** | Incompatible | Uses `su` from your root manager |
-| **Stick RGB on LineageOS** (Odin 2 family) | No | Yes |
-| **Fan control on LineageOS** (Odin 2 family) | No | Yes: System and Custom |
+| **Stick RGB on LineageOS** (Odin 2 and Odin 3 families) | No | Yes |
+| **Fan control on LineageOS** (Odin 2 and Odin 3 families) | No | Yes: System and Custom |
 
 On stock firmware, use [upstream PULSE](https://github.com/keiretrogaming/pulse/releases) unless you have a reason not to. The two are signed with different keys, so you have to uninstall one before installing the other.
 
@@ -37,7 +37,8 @@ On stock firmware, use [upstream PULSE](https://github.com/keiretrogaming/pulse/
 
 - There is no fan speed (RPM) reading, so Auto-calibrate is not available.
 - Silent, Smart and Sport belong to the stock firmware. LineageOS gets **System** (the ROM runs the fan) and **Custom** (PULSE runs it).
-- Custom at 100% runs the fan faster than LineageOS ever does itself.
+- Custom at 100% runs the fan faster than LineageOS ever does itself, and Custom never runs it slower than LineageOS's own fan table asks for at the current temperatures.
+- The fan needs a table for your device, taken from LineageOS's device trees: Odin 2, Odin 2 Mini, Odin 2 Portal, Thor, Odin 3, Odin 3 Portal, Retroid Pocket 6, Nova and Duo. On anything else PULSE leaves the fan alone.
 
 The rest of this README is upstream's, corrected where this fork behaves differently. "I" is upstream's author.
 
@@ -63,7 +64,7 @@ If your device ships that service, PULSE just works. If it does not, this fork a
 
 > PULSE reads each device's clusters, per-core frequency ranges, and GPU power levels live from sysfs at runtime, so it adapts to whatever the hardware exposes. Other AYN and Retroid handhelds with a `PServerBinder` service may work, but the ones above are what it is tuned and tested on. The Pocket 6 was tested on earlier builds of 2.0; the AYANEO uses AYANEO's own helper instead of PServer and is still experimental.
 >
-> This fork has only been tested on the Odin 2 Portal. The other Odin 2 models on LineageOS should work the same way but are untested.
+> This fork has only been tested on the Odin 2 Portal. The other Odin 2 models and the Odin 3 family on LineageOS should work the same way but are untested.
 
 > [!WARNING]
 > **PULSE changes CPU and GPU frequency limits.** That affects stability, thermals, battery life, and performance, and is **not guaranteed safe for your hardware.** Use it only if you understand what frequency limits do and accept the risk. The device's own kernel thermal limiter always stays in charge underneath PULSE, but you are still the one turning the dials.
@@ -302,7 +303,7 @@ chmod 444 /sys/class/kgsl/kgsl-3d0/max_pwrlevel
 
 If none of the three works, PULSE reports the device as incompatible and shows why.
 
-On LineageOS for the Odin 2 family, the stick lights go through the kernel's LED controls (`/sys/class/leds/left:stick*` and `right:stick*`) and the fan through its `pwm-fan` driver. PULSE hands both back when it stops.
+On LineageOS for the Odin 2 and Odin 3 families, the stick lights go through the kernel's LED controls (`/sys/class/leds/left:stick*` and `right:stick*`) and the fan through its `pwm-fan` driver. PULSE hands both back when it stops.
 
 > **Unit note:** cpufreq nodes take a frequency in kHz; the kgsl cap takes a power-level index (0 = fastest), not a frequency. PULSE keeps every frequency in kHz internally and converts to the power-level index at the write boundary.
 

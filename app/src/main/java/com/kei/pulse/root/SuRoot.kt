@@ -58,8 +58,8 @@ object SuRoot {
         val timedOut = System.nanoTime() - t0 >= TimeUnit.SECONDS.toNanos(PROBE_SECONDS)
         // Before `probed` is published: nothing can use root until the fan is known (its paths depend on this).
         if (ok) {
-            val fan = com.kei.pulse.model.FanHardware.detectKernelFan { Session.run(it, WAIT_SECONDS) }
-            com.kei.pulse.data.PulseLog.i(TAG, "kernel fan: ${fan?.dutyPath ?: "none"}")
+            val fan = com.kei.pulse.model.FanHardware.detectKernelFan(android.os.Build.DEVICE) { Session.run(it, WAIT_SECONDS) }
+            com.kei.pulse.data.PulseLog.i(TAG, "kernel fan: ${fan?.let { "${it.dutyPath} (${it.kernelTable?.name} table)" } ?: "none"} on ${android.os.Build.DEVICE}")
         }
         failureReason = if (ok) null else describeFailure(reply, timedOut, Session.lastError)
         probed = ok

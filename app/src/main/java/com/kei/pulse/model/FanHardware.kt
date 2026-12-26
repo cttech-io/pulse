@@ -15,8 +15,9 @@ import com.kei.pulse.data.FanMode
  *    and its own Custom fan, whose 120 ms re-pin catches AYANEO's 5 s writes — the same way it catches the Odin
  *    vendor's duty slams. If PULSE stops or dies, AYANEO takes the fan back within 5 s by itself.
  *
- *  - **LineageOS on the Odin 2 family** ([kernel]): a pwm-fan the kernel's thermal governor drives ([KernelFan]). Found
- *    through root ([detectKernelFan]), because apps cannot read hwmon there. Letting go needs a write.
+ *  - **LineageOS on AYN and Retroid** ([kernel]): a pwm-fan the kernel's thermal governor drives ([KernelFan]). Found
+ *    through root ([detectKernelFan]), because apps cannot read hwmon there. Letting go needs a write. Only devices with
+ *    a [KernelFan.Table] get it: without one PULSE could not hand the fan back at the right speed.
  *
  * On a fan without vendor modes, the mode numbers PULSE uses everywhere still mean the same thing: [FanController.CUSTOM]
  * = PULSE drives the fan, [FanController.SMART] = the vendor does ([normalizeMode] folds Silent/Sport into it).
@@ -36,9 +37,11 @@ data class FanHardware(
     val modeKey: String?,
     /** The modes PULSE offers on this fan. */
     val modes: List<FanMode>,
-    /** The kernel's thermal governor owns the fan when PULSE does not, and must be handed it ([KernelFan]). */
-    val kernelGoverned: Boolean = false,
+    /** Set when the kernel's thermal governor owns the fan while PULSE does not, and must be handed it ([KernelFan]). */
+    val kernelTable: KernelFan.Table? = null,
 ) {
+    val kernelGoverned: Boolean get() = kernelTable != null
+
     val hasVendorModes: Boolean get() = modeKey != null
 
     /** A mode PULSE can actually run here: without vendor modes, everything but Custom means "the vendor's fan". */
@@ -83,27 +86,28 @@ data class FanHardware(
                 AYN
             }
 
-        fun kernel(hwmonDir: String): FanHardware = FanHardware(
+        fun kernel(hwmonDir: String, table: KernelFan.Table): FanHardware = FanHardware(
             name = "kernel pwm-fan",
             dutyPath = "$hwmonDir/pwm1",
             periodPath = null,
             fixedPeriod = 255,
-            speedPath = "$hwmonDir/fan1_input", // absent on the Odin 2 family (no tach wired up): reads as no RPM
+            speedPath = "$hwmonDir/fan1_input", // absent: the device trees wire up no tach, so it reads as no RPM
             statePath = null,
             modeKey = null,
             modes = listOf(FanMode(FanController.SMART, "System"), FanMode(FanController.CUSTOM, "Custom")),
-            kernelGoverned = true,
+            kernelTable = table,
         )
 
         @Volatile private var detected: FanHardware? = null
 
         /**
-         * Look for a kernel-driven pwm-fan with [run] (a root shell). [com.kei.pulse.root.SuRoot] calls this inside its root
+         * Look for a kernel-driven pwm-fan with [run] (a root shell) on [device], a LineageOS codename. [com.kei.pulse.root.SuRoot] calls this inside its root
          * check, so by the time anything can use root the fan is already known.
          */
-        fun detectKernelFan(run: (String) -> String?): FanHardware? {
+        fun detectKernelFan(device: String?, run: (String) -> String?): FanHardware? {
+            val table = KernelFan.tableFor(device) ?: return null
             val dir = runCatching { KernelFan.parseDir(run(KernelFan.discoverCommand())) }.getOrNull() ?: return null
-            return kernel(dir).also { detected = it }
+            return kernel(dir, table).also { detected = it }
         }
 
         /** This device's fan. JVM unit tests (no Build values) get [AYN]. */

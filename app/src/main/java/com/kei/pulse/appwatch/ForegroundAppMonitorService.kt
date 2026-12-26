@@ -138,6 +138,8 @@ class ForegroundAppMonitorService : Service() {
      */
     @Volatile private var thermalStatus = 0
     private var lastThermalFloor = 0
+    /** The kernel table's fan floor last read (LineageOS; 0 elsewhere). Kept through a failed read. */
+    private var kernelFanFloor = 0
     private val thermalStatusListener = android.os.PowerManager.OnThermalStatusChangedListener { status ->
         thermalStatus = status
     }
@@ -1766,6 +1768,8 @@ class ForegroundAppMonitorService : Service() {
             // A fresh process: an arm file from the previous one is stale (that process is gone). Clear it,
             // then report if its watchdog had to hand the device back.
             deadman.disarm("service start")
+            // That process may have left a kernel-driven fan (LineageOS) at its last speed: nothing else hands it back.
+            fanReleasePending = !fanController.releaseLeftoverKernelFan()
             abOnServiceStart()
             deadman.consumeFiredReport()?.let { report ->
                 com.kei.pulse.data.PulseLog.w(
@@ -2145,7 +2149,13 @@ class ForegroundAppMonitorService : Service() {
             lastThermalFloor = thermalFloor
             com.kei.pulse.data.PulseLog.i("PulseFan", "thermal-floor status=$thermalStatus floor=$thermalFloor% wish=$wishedPercent%")
         }
-        val targetPercent = com.kei.pulse.model.ThermalFanFloor.apply(wishedPercent, thermalStatus)
+        // LineageOS: PULSE overwrites the kernel's own fan control, which also watches sensors PULSE doesn't (the battery's on
+        // the Odin 3), so never run slower than the kernel would.
+        fanController.kernelFloorPercent()?.let { floor ->
+            if (floor != kernelFanFloor) com.kei.pulse.data.PulseLog.d("PulseFan", "kernel-floor $floor% wish=$wishedPercent%")
+            kernelFanFloor = floor
+        }
+        val targetPercent = maxOf(com.kei.pulse.model.ThermalFanFloor.apply(wishedPercent, thermalStatus), kernelFanFloor)
 
         // IDLE-ON-SMART (global Custom fan only — NOT during AutoTDP, where the chip is under game load and the
         // fan↔clock cascade wants the fan ready). In manual passthrough (fan_mode=6) the vendor stops
@@ -2181,7 +2191,7 @@ class ForegroundAppMonitorService : Service() {
         val intendedDuty = FanCurve.percentToDuty(fanCurveController.appliedPercent, fanCurveController.period)
         fanController.ensureManualMode(intendedDuty)
         if (settings.fanSmartEnabled || targetPercent > wishedPercent) {
-            // Hold-Target mode, or the thermal floor is above what the curve wants: drive the duty directly.
+            // Hold-Target mode, or a floor (Android's thermal status, the kernel's table) is above what the curve wants: drive the duty directly.
             fanCurveController.setTargetPercent(targetPercent)
         } else {
             fanCurveController.curve = effectiveCurve
@@ -2654,11 +2664,10 @@ class ForegroundAppMonitorService : Service() {
                 bounceFanMode = FanController.bounceModeFor(releaseMode),
             ) { pkg -> FrameLimiter.clearCommands(capMechanism, pkg, capShellOverride) } +
                 // A kernel-governed fan (LineageOS) keeps PULSE's last speed until it is handed back.
-                if (held.customFanRunning && FanController.hardware.kernelGoverned) {
-                    listOf(com.kei.pulse.model.KernelFan.handBackCommand(FanController.FAN_DUTY_PATH))
-                } else {
-                    emptyList()
-                }
+                listOfNotNull(
+                    FanController.hardware.kernelTable?.takeIf { held.customFanRunning }
+                        ?.let { com.kei.pulse.model.KernelFan.handBackCommand(it, FanController.FAN_DUTY_PATH) },
+                )
         }
         if (fired != null) deadmanReapplyPending = true
         // Re-apply only over a working root channel — over a broken one every write would fail again.
